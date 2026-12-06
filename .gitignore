@@ -2,6 +2,9 @@
 __pycache__/
 *.py[cod]
 
+# Local checkout used to build a Hyprland dependency.
+/hyprwayland-scanner/
+
 # Scratch QML run with `qs -p`. Ignored so `./setup sync`, which copies what
 # git would carry, never installs one.
 _probe*.qml

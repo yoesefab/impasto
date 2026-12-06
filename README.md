@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>A Hyprland shell whose colours come from a painting.</b><br>
+  <b>A Hyprland desktop for Ubuntu whose colours come from a painting.</b><br>
   One black island that changes shape, a desk of widgets under the windows,<br>
   and every program around it repainted by whatever wallpaper is up.
 </p>
@@ -41,6 +41,9 @@ repository second — `home/.config/quickshell` is most of the code, and the res
 of `home/` is the desk around it: the terminal, the prompt, two editors, two
 file managers, a browser, a chat client, the login screen. **Change the
 wallpaper and all of it follows.**
+
+This fork targets **Ubuntu 24.04 LTS and newer**. Its installer uses apt and
+accepts Ubuntu (`ID=ubuntu`) only.
 
 ## The island
 
@@ -133,10 +136,13 @@ screen and the boot splash are the same design, before there is a session.
 
 ## Installation
 
-Ubuntu 24.04 LTS or newer, and Hyprland 0.56 or newer, from a terminal
-or a console:
+On Ubuntu 24.04 LTS or newer, run these commands from a terminal or a console.
+You need a user account with sudo access. The installer sets up Hyprland;
+an existing installation must be version 0.56 or newer.
 
 ```bash
+sudo apt update
+sudo apt install git
 git clone https://github.com/yoesefab/impasto.git ~/impasto
 cd ~/impasto
 ./setup install
@@ -160,6 +166,10 @@ A newer Ubuntu whose own Qt is already 6.6 or newer uses the system Qt. Programs
 that are not in the Ubuntu repositories (Zen, Vesktop, VSCodium, Spotify,
 spicetify, quickemu) are skipped, with the reason, and the rest of the desk
 still installs. The boot splash uses Plymouth, GRUB and `update-initramfs`.
+
+Built-in display brightness uses `brightnessctl`, falling back to systemd's
+active-session API when direct backlight access is denied. External monitors
+use `ddcutil` and need DDC/CI enabled in the monitor's settings.
 
 <details>
 <summary><b>Flags</b></summary>
@@ -211,7 +221,7 @@ never overwrites a file you edited.
 | 💬 | Chat | [Vesktop](https://github.com/Vencord/Vesktop) |
 | 🎧 | Player | [Spotify](https://www.spotify.com) · [spicetify](https://spicetify.app) |
 | 🌐 | Browser | [Zen](https://zen-browser.app) |
-| 🔆 | Monitor brightness | [ddcutil](https://www.ddcutil.com) |
+| 🔆 | Display brightness | brightnessctl · systemd-logind · [ddcutil](https://www.ddcutil.com) |
 | 🔑 | Login screen | [SDDM](https://github.com/sddm/sddm) |
 | 🎨 | Boot splash | [Plymouth](https://gitlab.freedesktop.org/plymouth/plymouth) |
 | 👤 | Face unlock | [howdy-next](https://codeberg.org/nathawat/howdy-next) |
@@ -251,7 +261,7 @@ debounced to one frame.
 - [k4](https://github.com/k4ditano/k4) — a dynamic island bar with a documented
   plugin API
 - [diegoMalagrida/dotfiles](https://github.com/diegoMalagrida/dotfiles) — an
-  Arch Linux desk ready to install on a fresh system
+  inspiration for a desktop ready to install on a fresh system
 
 Built on [Quickshell](https://quickshell.org) and [Hyprland](https://hypr.land).
 The pointer is [Bibata](https://github.com/ful1e5/Bibata_Cursor), repainted;

@@ -17,7 +17,8 @@ import Quickshell.Io
 import "../theme"
 
 // One entry per screen. The laptop panel is the backlight, watched on sysfs
-// so the OSD also reacts to the hardware keys, and set through brightnessctl.
+// so the OSD also reacts to the hardware keys. Writes use brightnessctl, with
+// logind's active-session API when the user cannot write sysfs directly.
 // An external monitor is set over DDC/CI with ddcutil, on the I2C bus that
 // `ddcutil detect` pairs with its connector. The keys and every single
 // reading follow the focused screen, or the first one that can be dimmed.
@@ -245,7 +246,12 @@ Singleton {
                     return
                 display.written = display.wanted
                 display.writer.command = display.backlight
-                    ? ["brightnessctl", "--quiet", "set", `${display.written}%`]
+                    ? ["sh", "-c",
+                       'brightnessctl --device "$1" --quiet set "$2%" 2>/dev/null || '
+                       + 'exec busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto '
+                       + 'org.freedesktop.login1.Session SetBrightness ssu backlight "$1" "$3"',
+                       "impasto-backlight", root.device, `${display.written}`,
+                       `${Math.max(1, Math.round(display.written / 100 * root.maximum))}`]
                     : ["ddcutil", "--bus", display.bus, "--noverify", "--skip-ddc-checks",
                        "setvcp", "10", `${Math.round(display.written / 100 * display.ceiling)}`]
                 display.writer.running = true
@@ -263,6 +269,10 @@ Singleton {
             // and one that does not answer that either drops out.
             readonly property Process writer: Process {
                 onExited: code => {
+                    // sysfs does not always notify file watchers after a
+                    // write through logind. Read back the hardware's value.
+                    if (display.backlight)
+                        root.levelView.reload()
                     if (display.wanted === display.written || (code !== 0 && !display.backlight))
                         display.wanted = -1
                     if (code !== 0 && !display.backlight)
