@@ -38,11 +38,28 @@ end
 
 local keys = profile_keys()
 
--- `hl.bind`, on the profile's combination for this description.
+-- A combination written the way any spelling of it compares.
+local function normal(combination)
+    return (combination:upper():gsub("%s", ""))
+end
+
+-- Combinations the profile has given to a bind of its own.
+local taken = {}
+for _, combination in pairs(keys) do
+    if combination ~= "" then
+        taken[normal(combination)] = true
+    end
+end
+
+-- `hl.bind`, on the profile's combination for this description. A bind the
+-- profile does not name keeps its fallback only while no named bind holds it.
 local function bind(combination, action, options)
     local chosen = keys[options.description]
     if chosen == nil then
         chosen = combination
+        if taken[normal(chosen)] then
+            chosen = ""
+        end
     end
     if chosen ~= "" then
         hl.bind(chosen, action, options)
@@ -118,8 +135,8 @@ end
 bind(mainMod .. " + Q",           hl.dsp.window.close(), { description = "Windows · Close the focused window" })
 bind(mainMod .. " + SHIFT + Q",   hl.dsp.window.kill(),  { description = "Windows · Kill the focused window" })
 bind(mainMod .. " + F",           hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }), { description = "Windows · Full screen" })
-bind(mainMod .. " + ALT + F",     hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }),  { description = "Windows · Maximise, keeping the bar" })
-bind(mainMod .. " + ALT + Space", float_centred,          { description = "Windows · Float or tile the window" })
+bind(mainMod .. " + SHIFT + F",   hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }),  { description = "Windows · Maximise, keeping the bar" })
+bind(mainMod .. " + SHIFT + Space", float_centred,        { description = "Windows · Float or tile the window" })
 bind(mainMod .. " + P",           hl.dsp.window.pseudo(), { description = "Windows · Toggle pseudo-tiling" })
 bind(mainMod .. " + J",           flip_split,             { description = "Windows · Flip the split direction" })
 bind(mainMod .. " + SHIFT + L",   hl.dsp.global("quickshell:layout"), { description = "Windows · Cycle the layout" })
@@ -230,7 +247,7 @@ local function move_to_workspace(index)
     end
 end
 
--- · SUPER + [1-9,0] switches; adding SHIFT moves the window there
+-- · SUPER + [1-9,0] switches; adding ALT sends the window there
 --
 -- Shared, a number brings its workspace to the screen you are on rather than
 -- taking you to the screen it is on: `on_current_monitor` swaps the two
@@ -239,13 +256,38 @@ for i = 1, 10 do
     local key = i % 10  -- 10 maps to the 0 key
     bind(mainMod .. " + " .. key,         to_workspace(i),
          { description = "Workspaces · Go to workspace " .. i })
-    bind(mainMod .. " + SHIFT + " .. key, move_to_workspace(i),
+    bind(mainMod .. " + ALT + " .. key,   move_to_workspace(i),
          { description = "Workspaces · Move the window to workspace " .. i })
 end
 
 -- · scroll wheel to cycle through the ones on this screen
 bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "m+1" }), { description = "Workspaces · Next workspace" })
 bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "m-1" }), { description = "Workspaces · Previous workspace" })
+
+-- · the scratchpad: a special workspace shown over the one you are on.
+-- · SUPER + Z shows or hides it; adding SHIFT sends the window into it, or
+-- · back out to the workspace under it.
+local scratchpad = "special:scratchpad"
+
+local function scratchpad_send()
+    local window = hl.get_active_window()
+    if not window then
+        return
+    end
+    if window.workspace and window.workspace.name == scratchpad then
+        local monitor = hl.get_active_monitor()
+        if monitor and monitor.active_workspace then
+            hl.dispatch(hl.dsp.window.move({ workspace = monitor.active_workspace.id }))
+        end
+        return
+    end
+    hl.dispatch(hl.dsp.window.move({ workspace = scratchpad, follow = false }))
+end
+
+bind(mainMod .. " + Z",         hl.dsp.workspace.toggle_special("scratchpad"),
+     { description = "Workspaces · Show or hide the scratchpad" })
+bind(mainMod .. " + SHIFT + Z", scratchpad_send,
+     { description = "Workspaces · Send the window to the scratchpad or back" })
 
 
 -- ── SCREENS ─────────────────────────────────────────────────────────────────
@@ -294,8 +336,10 @@ local function trade_workspace(direction)
     end
 end
 
-bind(mainMod .. " + ALT + left",          hl.dsp.focus({ monitor = "l" }), { description = "Screens · Focus the screen left" })
-bind(mainMod .. " + ALT + right",         hl.dsp.focus({ monitor = "r" }), { description = "Screens · Focus the screen right" })
+bind(mainMod .. " + CTRL + left",         hl.dsp.focus({ monitor = "l" }), { description = "Screens · Focus the screen left" })
+bind(mainMod .. " + CTRL + right",        hl.dsp.focus({ monitor = "r" }), { description = "Screens · Focus the screen right" })
+bind(mainMod .. " + ALT + left",          hl.dsp.window.move({ monitor = "l" }), { description = "Screens · Send the window to the screen left" })
+bind(mainMod .. " + ALT + right",         hl.dsp.window.move({ monitor = "r" }), { description = "Screens · Send the window to the screen right" })
 bind(mainMod .. " + ALT + SHIFT + left",  trade_workspace("l"), { description = "Screens · Take the workspace to the screen left" })
 bind(mainMod .. " + ALT + SHIFT + right", trade_workspace("r"), { description = "Screens · Take the workspace to the screen right" })
 
@@ -304,7 +348,25 @@ bind(mainMod .. " + ALT + SHIFT + right", trade_workspace("r"), { description = 
 
 -- · volume and brightness; brightness goes through the shell, which knows
 -- · the focused screen and how to dim it
-bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true, description = "Media · Volume up" })
+-- · the most the volume key raises to is the shell's (Settings › Control
+-- · Centre › Sound), read on every press so a change needs no reload
+local function volume_limit()
+    local state = os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")
+    local file  = io.open(state .. "/quickshell/settings.json")
+    if not file then
+        return 1
+    end
+    local text = file:read("a")
+    file:close()
+    local most = tonumber(text:match('"volumeMax"%s*:%s*(%d+)') or "")
+    return most and math.max(100, math.min(150, most)) / 100 or 1
+end
+
+local function volume_up()
+    hl.dispatch(hl.dsp.exec_cmd("wpctl set-volume -l " .. volume_limit() .. " @DEFAULT_AUDIO_SINK@ 5%+"))
+end
+
+bind("XF86AudioRaiseVolume",  volume_up, { locked = true, repeating = true, description = "Media · Volume up" })
 bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true, description = "Media · Volume down" })
 bind("XF86AudioMute",         hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true, description = "Media · Mute output" })
 bind("XF86AudioMicMute",      hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   { locked = true, description = "Media · Mute microphone" })
@@ -313,6 +375,11 @@ bind("XF86MonBrightnessDown", hl.dsp.global("quickshell:brightnessDown"),       
 
 -- · Acer laptops send XF86Launch6 for the microphone key
 bind("XF86Launch6",           hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   { locked = true, description = "Media · Mute microphone (Acer)" })
+
+-- · Caps Lock, passed on as ever and told to the shell, which says on the
+-- · island whether it is now on or off: Hyprland sends no event for it
+bind("Caps_Lock", hl.dsp.global("quickshell:capsLock"),
+     { description = "Shell · Say when Caps Lock turns on or off", ignore_mods = true, non_consuming = true })
 
 -- · player; distinct descriptions so each key can be rebound separately
 bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), { locked = true, description = "Media · Play or pause" })
@@ -346,6 +413,17 @@ bind(mainMod .. " + CTRL + R",  hl.dsp.exec_cmd("pkill -x quickshell; pkill -x q
 
 -- · global shortcuts registered by the shell
 bind(mainMod .. " + Space",     hl.dsp.global("quickshell:launcher"),   { description = "Shell · Open the launcher" })
+
+-- · Super alone, reported to the shell, which acts on it only when Settings
+-- · says so: a tap opens the launcher, a hold shows the workspace numbers.
+-- · The tap fires on release only when no other key was pressed since; the
+-- · hold reports both press and release, ignoring modifiers, and does not
+-- · swallow the key.
+bind("SUPER_L", hl.dsp.global("quickshell:superTap"),
+     { description = "Shell · Open the launcher when Super is tapped", release = true, ignore_mods = true })
+bind("SUPER_L", hl.dsp.global("quickshell:workspaceNumber"),
+     { description = "Shell · Show the workspace numbers while Super is held",
+       ignore_mods = true, non_consuming = true })
 bind(mainMod .. " + A",         hl.dsp.global("quickshell:controls"),   { description = "Shell · Open the control centre" })
 bind(mainMod .. " + TAB",       hl.dsp.global("quickshell:overview"),   { description = "Shell · Open the workspace overview" })
 bind(mainMod .. " + comma",     hl.dsp.global("quickshell:settings"),   { description = "Shell · Open settings" })
@@ -361,9 +439,13 @@ bind(mainMod .. " + K",         hl.dsp.global("quickshell:board"),      { descri
 -- · Spanish layout
 bind(mainMod .. " + H",         hl.dsp.global("quickshell:keys"),       { description = "Shell · Show every key" })
 
+-- · the same sheet in a window of its own
+bind(mainMod .. " + SHIFT + H", hl.dsp.global("quickshell:cheatsheetWindow"), { description = "Shell · Open the cheatsheet in a window" })
+
 -- · zen: the bar away and its band to the windows; and the widgets away
 bind(mainMod .. " + CTRL + B",  hl.dsp.global("quickshell:zen"),        { description = "Shell · Hide or show the bar" })
 bind(mainMod .. " + CTRL + W",  hl.dsp.global("quickshell:widgets"),    { description = "Shell · Hide or show the desktop widgets" })
+bind("", hl.dsp.global("quickshell:osk"), { description = "Shell · Show or hide the on-screen keyboard" })
 bind(mainMod .. " + SHIFT + G", hl.dsp.global("quickshell:game"),       { description = "Shell · Turn game mode on or off" })
 
 -- · packages panel (apt); installs run in a terminal
@@ -392,6 +474,52 @@ bind("", hl.dsp.global("quickshell:captureWindow"), { description = "Shell · Ca
 bind("", hl.dsp.global("quickshell:captureScreen"), { description = "Shell · Capture the whole screen" })
 bind("", hl.dsp.global("quickshell:captureEdit"),   { description = "Shell · Capture a region and annotate it" })
 bind("", hl.dsp.global("quickshell:captureText"),   { description = "Shell · Read a region as text" })
+bind("", hl.dsp.global("quickshell:widgetsEdit"), { description = "Shell · Arrange the desktop widgets" })
+bind("", hl.dsp.global("quickshell:media"), { description = "Shell · Open the media panel" })
+bind("", hl.dsp.global("quickshell:connectivity"), { description = "Shell · Open Wi-Fi, Bluetooth and Sound" })
+bind("", hl.dsp.global("quickshell:dismissNotification"), { description = "Shell · Dismiss the notification" })
+
+
+-- ── SCRATCHPADS ─────────────────────────────────────────────────────────────
+
+-- The scratchpads of Settings → Scratchpads, written by the shell to
+-- scratchpads.tsv (name, combination, label, command: tab-separated, the
+-- combination empty for none). Each is a special workspace: its key shows or
+-- hides it, and starts the command on it first when it holds no window. The
+-- key is the user's choice, so it replaces whatever else holds it.
+--
+-- Done here rather than by a script: a key press costs no process.
+do
+    -- The command as a shell word, started in its own systemd scope under
+    -- UWSM so it does not die with the compositor, and plainly without it.
+    local function start_line(command)
+        local quoted = "'" .. command:gsub("'", "'\\''") .. "'"
+        return "sh -c 'if command -v uwsm-app >/dev/null; then exec uwsm-app -- sh -c \"$1\"; "
+            .. "else exec sh -c \"$1\"; fi' _ " .. quoted
+    end
+
+    local function toggle_scratchpad(name, command)
+        local workspace = hl.get_workspace("special:" .. name)
+        if command ~= "" and (workspace == nil or workspace.windows == 0) then
+            hl.dispatch(hl.dsp.exec_cmd(start_line(command), { workspace = "special:" .. name }))
+        end
+        hl.dispatch(hl.dsp.workspace.toggle_special(name))
+    end
+
+    local state = os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")
+    local file  = io.open(state .. "/quickshell/scratchpads.tsv")
+    if file then
+        for line in file:lines() do
+            local name, combination, label, command = line:match("^([^#\t][^\t]*)\t([^\t]*)\t([^\t]*)\t?(.*)$")
+            if name and combination ~= "" then
+                hl.unbind(combination)
+                hl.bind(combination, function() toggle_scratchpad(name, command) end,
+                        { description = "Workspaces · Scratchpad " .. (label ~= "" and label or name) })
+            end
+        end
+        file:close()
+    end
+end
 
 
 -- ── LID ─────────────────────────────────────────────────────────────────────

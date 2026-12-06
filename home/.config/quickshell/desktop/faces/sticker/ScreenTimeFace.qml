@@ -46,7 +46,7 @@ Spread {
 
         Text {
             anchors.centerIn: parent
-            text: ScreenTimeService.short(ScreenTimeService.todayTotal)
+            text: ScreenTimeService.compact(ScreenTimeService.todayTotal)
             font.family: Theme.fontFamily
             font.pixelSize: Math.round(badge.side * 0.2)
             font.weight: Font.Bold

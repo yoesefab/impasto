@@ -35,6 +35,7 @@ xdg-user-dirs
 xdg-utils
 qt6ct
 papirus-icon-theme
+breeze-icon-theme            # full-colour weather icons
 fonts-inter
 fonts-jetbrains-mono
 fonts-noto-core
@@ -42,6 +43,8 @@ fonts-noto-color-emoji
 fonts-noto-cjk
 unicode-data                 # emoji-test.txt, for the launcher
 iso-codes
+libxkbcommon-tools           # xkbcli, for the on-screen keyboard
+libxkbcommon-dev             # keysym names for the on-screen keyboard
 
 
 # ── TERMINAL ────────────────────────────────────────────────────────────────
@@ -60,6 +63,10 @@ network-manager
 bluez
 power-profiles-daemon
 upower
+python3-icalendar
+python3-recurring-ical-events
+python3-configobj
+khal                        # optional calendar sources configured by the user
 
 
 # ── CAPTURE ─────────────────────────────────────────────────────────────────
@@ -97,6 +104,19 @@ nautilus
 python3-nautilus
 ffmpegthumbnailer
 gvfs
+
+
+# ── PRINTING ────────────────────────────────────────────────────────────────
+
+cups
+cups-filters
+ghostscript
+ipp-usb
+avahi-daemon
+libnss-mdns
+printer-driver-gutenprint
+system-config-printer
+cups-pk-helper
 
 
 # ── QT ──────────────────────────────────────────────────────────────────────
@@ -184,3 +204,6 @@ tar
 ? ruff
 ? bash-language-server
 ? howdy
+? songrec                   # song recognition, when available
+? ydotool                   # on-screen keyboard
+? ydotoold                  # separate daemon package on older Ubuntu releases

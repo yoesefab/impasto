@@ -26,7 +26,7 @@ Item {
         anchors.fill: parent
         family: root.family
         ink: root.ink
-        line: ScreenTimeService.short(ScreenTimeService.todayTotal)
+        line: ScreenTimeService.compact(ScreenTimeService.todayTotal)
         reading: ScreenTimeService.duration(ScreenTimeService.todayTotal)
         note: ScreenTimeService.todayNote
         filled: root.family !== "2x2"

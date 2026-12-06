@@ -13,7 +13,7 @@ while IFS= read -r line || [[ -n $line ]]; do
     line=${line%"${line##*[![:space:]]}"}
     [[ -n $line ]] || continue
     [[ $line == '?'* ]] && continue
-    hit=$(apt-cache policy "$line" 2>/dev/null | awk '/Candidate:/ { print $2; exit }')
+    hit=$(apt-cache policy "$line" 2>/dev/null | awk '/Candidate:/ && !seen++ { print $2 }')
     if [[ -z $hit || $hit == '(none)' ]]; then
         missing+=("$line")
     fi

@@ -146,4 +146,21 @@ if grep -q 'mkinitcpio\|dracut' <<<"$system_out"; then
     exit 1
 fi
 
+echo "ubuntu shell-only mode keeps its scope and reports apt packages"
+shell_out=$(run_setup ubuntu install --shell-only --skip-packages --dry-run --noconfirm)
+grep -q '.config/quickshell/shell.qml' <<<"$shell_out"
+grep -q 'apt package(s)' <<<"$shell_out"
+if grep -q 'would copy.*.config/kitty/' <<<"$shell_out"; then
+    echo "shell-only install copied another program configuration" >&2
+    exit 1
+fi
+if grep -Eq 'pacman|the AUR|aur-helper' <<<"$shell_out"; then
+    echo "Ubuntu shell-only report contains Arch package instructions" >&2
+    exit 1
+fi
+if run_setup ubuntu sync --shell-only --full --dry-run --noconfirm >"$work/conflict.out" 2>&1; then
+    echo "opposite install mode flags were accepted" >&2
+    exit 1
+fi
+
 echo "distro plans ok"

@@ -124,7 +124,7 @@ apt_has() {
 # The candidate version, or nothing when the archive does not have the name.
 apt_candidate() {
     local out
-    out=$(apt-cache policy "$1" 2>/dev/null | awk '/Candidate:/ { print $2; exit }')
+    out=$(apt-cache policy "$1" 2>/dev/null | awk '/Candidate:/ && !seen++ { print $2 }')
     [[ -n $out && $out != '(none)' ]] || return 1
     printf '%s' "$out"
 }

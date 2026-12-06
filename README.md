@@ -178,9 +178,11 @@ use `ddcutil` and need DDC/CI enabled in the monitor's settings.
 | Flag | |
 |---|---|
 | `--skip-packages` | install nothing; copy and build only |
-| `--skip-system` | leave `/` alone — no login screen, and no password for it |
+| `--skip-system` | leave `/` alone — no login screen, no printing, and no password for it |
 | `--skip-plugins` | no shake to find, no glass |
 | `--skip-extras` | leave Nautilus, VSCodium, Vesktop, Spotify, GTK, face unlock, the camera and the boot splash alone |
+| `--shell-only` | only the shell and Hyprland: `~/.config/quickshell`, `~/.config/hypr` (never its `custom/` folder), the shell's data, the wallpapers and the `impasto` command. The packages are the full list, and `--skip-packages` installs none. No `/`, no plugins, no extras, no other program's config, and the palette is written to none of the other programs until you choose some in Settings › Appearance. Remembered, so `update` and `sync` keep to it, and `./setup report` says what it left out |
+| `--full` | everything again, and forget `--shell-only` |
 | `--noconfirm` | take the default at every question |
 | `-n`, `--dry-run` | say what would happen, and do none of it |
 
@@ -194,6 +196,26 @@ use `ddcutil` and need DDC/CI enabled in the monitor's settings.
 
 Nothing is linked: `setup` copies, keeps a backup of anything in the way, and
 never overwrites a file you edited.
+
+<details>
+<summary><b>Your own Hyprland changes</b></summary>
+<br>
+
+A file in `~/.config/hypr/custom/` named like a module in
+`~/.config/hypr/modules/` is loaded right after it, so it can change what the
+module set, and `setup update` never touches it. A file that is not there is
+skipped.
+
+```lua
+-- ~/.config/hypr/custom/keybinds.lua
+hl.bind("SUPER + D", hl.dsp.exec_cmd("drawio"), { description = "App: draw.io" })
+```
+
+The modules are `monitors`, `autostart`, `env`, `look`, `animations`,
+`input`, `keybinds` and `windowrules`. To change an existing key, use
+Settings → Keys instead.
+
+</details>
 
 <details>
 <summary><b>Components</b></summary>
@@ -222,6 +244,7 @@ never overwrites a file you edited.
 | 🎧 | Player | [Spotify](https://www.spotify.com) · [spicetify](https://spicetify.app) |
 | 🌐 | Browser | [Zen](https://zen-browser.app) |
 | 🔆 | Display brightness | brightnessctl · systemd-logind · [ddcutil](https://www.ddcutil.com) |
+| 🖨️ | Printing | [CUPS](https://openprinting.github.io/cups/) · [Avahi](https://avahi.org) |
 | 🔑 | Login screen | [SDDM](https://github.com/sddm/sddm) |
 | 🎨 | Boot splash | [Plymouth](https://gitlab.freedesktop.org/plymouth/plymouth) |
 | 👤 | Face unlock | [howdy-next](https://codeberg.org/nathawat/howdy-next) |
@@ -239,11 +262,24 @@ knowing first:
   the launcher, <kbd>SUPER</kbd> <kbd>Q</kbd> closes the window
 - <kbd>SUPER</kbd> <kbd>1</kbd>…<kbd>0</kbd> a workspace, on the screen you are
   on, <kbd>SUPER</kbd> <kbd>TAB</kbd> all of them at once
-- <kbd>SUPER</kbd> <kbd>ALT</kbd> <kbd>←</kbd> <kbd>→</kbd> the other screen,
-  adding <kbd>SHIFT</kbd> takes the workspace with you
+- <kbd>SUPER</kbd> <kbd>CTRL</kbd> <kbd>←</kbd> <kbd>→</kbd> the other screen
 - <kbd>SUPER</kbd> <kbd>X</kbd> the session menu, <kbd>SUPER</kbd> <kbd>L</kbd>
   locks
 - <kbd>SUPER</kbd> <kbd>H</kbd> every other key, on the island
+
+Each modifier adds one meaning, so a key you have not learnt can be guessed
+from one you have:
+
+| Modifier | Means | For example |
+|---|---|---|
+| <kbd>SUPER</kbd> | open, go to, or act on the focused window | <kbd>T</kbd> appearance, <kbd>F</kbd> full screen, <kbd>1</kbd> workspace 1 |
+| <kbd>SHIFT</kbd> | the stronger or second form of the same key | <kbd>Q</kbd> closes, <kbd>SHIFT</kbd> <kbd>Q</kbd> kills; <kbd>SHIFT</kbd> <kbd>F</kbd> maximises; <kbd>SHIFT</kbd> <kbd>Space</kbd> floats |
+| <kbd>ALT</kbd> | the window goes there instead of you | <kbd>ALT</kbd> <kbd>1</kbd> sends it to workspace 1, <kbd>ALT</kbd> <kbd>←</kbd> <kbd>→</kbd> to the next screen |
+| <kbd>CTRL</kbd> | the shell and the screens rather than a window | <kbd>CTRL</kbd> <kbd>B</kbd> the bar, <kbd>CTRL</kbd> <kbd>R</kbd> restarts the shell, <kbd>CTRL</kbd> <kbd>←</kbd> <kbd>→</kbd> focuses a screen |
+
+They combine: <kbd>SUPER</kbd> <kbd>ALT</kbd> <kbd>SHIFT</kbd> <kbd>←</kbd>
+<kbd>→</kbd> takes the whole workspace to the next screen. <kbd>ALT</kbd>
+<kbd>Tab</kbd> and the media keys keep the meaning they have everywhere else.
 
 ## Credits
 
@@ -252,6 +288,8 @@ copied from any of them; what carried over from the shells are ideas — one fil
 per island state, one transient signal for every ephemeral event, and input
 debounced to one frame.
 
+- [pocket-dots](https://github.com/diegoMalagrida/pocket-dots) — a notch on
+  the top edge that every panel unfolds out of, coloured by the wallpaper
 - [saneAspect](https://www.youtube.com/@saneAspect) — the Hyprland setups on
   YouTube that started all this
 - [Tide-island](https://github.com/enhaoswen/Tide-island) — the closest thing to
